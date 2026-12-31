@@ -1,7 +1,7 @@
 # yzyx — 有知有行网页版工具（CLI + MCP，读 + 新增/编辑记录，删除双确认）
 
 > 本项目衍生自 [BerBai/youzhiyouxing-mcp](https://github.com/BerBai/youzhiyouxing-mcp)（`v1.10.0`，原仓 MIT 协议），针对 **MCP 网关挂载、多工具并发调用、只读零外联安全加固与负债/未分组账户完整性** 做了深度增强与修复。  
-> **开源协议**：本仓库衍生版本采用 **MIT-NC（MIT Non-Commercial，仅限非商业用途）**，详见 [LICENSE](LICENSE)（内含上游原始 MIT 声明）。
+> **许可协议**：本仓库衍生版本采用 **[MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)**（SPDX: `LicenseRef-MITNC-1.0`，Source-Available，内含上游原始 MIT 声明）。
 
 ## 本仓库相比原仓新增与修复
 
