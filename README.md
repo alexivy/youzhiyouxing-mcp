@@ -1,5 +1,27 @@
 # yzyx — 有知有行网页版工具（CLI + MCP，读 + 新增/编辑记录，删除双确认）
 
+> 本仓库 Fork 自 [BerBai/youzhiyouxing-mcp](https://github.com/BerBai/youzhiyouxing-mcp)（`v1.10.0`），针对 **MCP 网关挂载、多工具并发调用、只读零外联安全加固与负债/未分组账户完整性** 做了以下增强与修复。
+
+## 本 Fork 相比原仓新增与修复
+
+1. **全异步非阻塞 MCP + 细粒度 Cookie 锁（彻底解决并发阻塞与心跳误杀）**
+   * `mcp_server.py` 全部工具/资源改为 `async def`；`script_bridge.py` 新增异步子进程桥 `run_script_json_async`，请求取消或超时自动 `kill` 子进程回收，不再阻塞 `stdio` 事件循环与 MCP 网关 `ping` 健康探测。
+   * `client.py` 将跨进程 `cookie.txt.lock` 文件锁从整个 `Client` 生命周期收缩至单次 `get_html()` HTTP 往返（重读 → GET → 吸收并回写轮换 `_weasley_key` → 立即解锁），支持多条 WebSocket 查询真正并发执行；Windows 无 `fcntl` 时自动降级为线程锁。
+2. **修复汇总分组漏解析「负债成员账户」的 Bug**
+   * `scripts/abook_groups_detail.py` 的 `parse_account_rows` 补齐分组页下方独立负债区块的解析（`kind: "liability"`），同时严格排除左侧全局导航栏卡片，避免串组。
+3. **新增全部投资账户清单工具 `yzyx_accounts` 与名称自动同步**
+   * 新增 `scripts/abook_accounts.py` 与 MCP 只读工具 `yzyx_accounts`，直接拉取 `/abooks` 全部账户（包含未加入任何汇总分组的独立账户，如负债/收入/换汇等）。
+   * 支持 `scripts/abook_accounts.py --sync-map` 自动将全部账户 ID/名称/币种同步到本地 `data/account_map.json`。
+4. **单账户明细优先读本地备份秒级返回**
+   * `scripts/abook_account.py` 默认优先从本地最新 `backups/yzyx-backup-*.json` 读取（返回结果标注 `source: "backup"` 与 `backup_exported_at`），避免历史记录较多的账户每次现翻页超时；传 `--live` 可强制走实时 WebSocket。
+5. **只读与零第三方外联安全开关（默认关闭，向后兼容上游）**
+   * `YZYX_READ_ONLY=1`：MCP 启动时不注册 6 个写工具，`live.py` 写入入口拒写，`yzyx_channels` 屏蔽 `--refresh`。
+   * `YZYX_DISABLE_FX=1`：隐藏 `yzyx_members`/`yzyx_four_money` 的 `fx` 参数，且 `fx.fetch_rates()` 直接返回 `None`（不访问外部汇率接口）。
+   * `YZYX_DISABLE_BENCHMARK=1`：隐藏 `yzyx_performance` 的 `benchmark` 参数，且 `fetch_benchmark()` 直接返回 `None`（不访问外部基准行情接口）。
+   * 三个开关全开后，程序 **100% 仅访问 `yx.youzhiyouxing.cn` 单一域名且零写入能力**。
+
+---
+
 有知有行没有官方 API / CLI / MCP。本工具走 2026-11-29 实测定案的通道：
 网页版是 Phoenix LiveView 服务端渲染，带上登录 session Cookie 直接 GET
 页面 HTML 就能读到账本数据，不需要浏览器、不需要 websocket。
