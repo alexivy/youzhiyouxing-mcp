@@ -1,8 +1,9 @@
 # yzyx — 有知有行网页版工具（CLI + MCP，读 + 新增/编辑记录，删除双确认）
 
-> 本仓库 Fork 自 [BerBai/youzhiyouxing-mcp](https://github.com/BerBai/youzhiyouxing-mcp)（`v1.10.0`），针对 **MCP 网关挂载、多工具并发调用、只读零外联安全加固与负债/未分组账户完整性** 做了以下增强与修复。
+> 本项目衍生自 [BerBai/youzhiyouxing-mcp](https://github.com/BerBai/youzhiyouxing-mcp)（`v1.10.0`，原仓 MIT 协议），针对 **MCP 网关挂载、多工具并发调用、只读零外联安全加固与负债/未分组账户完整性** 做了深度增强与修复。  
+> **开源协议**：本仓库衍生版本采用 **MIT-NC（MIT Non-Commercial，仅限非商业用途）**，详见 [LICENSE](LICENSE)（内含上游原始 MIT 声明）。
 
-## 本 Fork 相比原仓新增与修复
+## 本仓库相比原仓新增与修复
 
 1. **全异步非阻塞 MCP + 细粒度 Cookie 锁（彻底解决并发阻塞与心跳误杀）**
    * `mcp_server.py` 全部工具/资源改为 `async def`；`script_bridge.py` 新增异步子进程桥 `run_script_json_async`，请求取消或超时自动 `kill` 子进程回收，不再阻塞 `stdio` 事件循环与 MCP 网关 `ping` 健康探测。
