@@ -136,6 +136,24 @@ def sync_account_map(accounts):
     map_path.write_text(json.dumps(m, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
 
 
+def apply_snapshot_metrics_policy(accounts, snapshot_only_ids):
+    """当 YZYX_SANITIZE_SNAPSHOT_METRICS 开启时，清空纯快照账户的网页端误导性累计收益与年化。"""
+    from yzyx.metrics_policy import sanitize_snapshot_metrics_enabled
+
+    if not sanitize_snapshot_metrics_enabled() or not snapshot_only_ids:
+        return accounts
+    out = []
+    for a in accounts:
+        item = dict(a)
+        if str(item.get('id')) in snapshot_only_ids:
+            item['account_mode'] = 'snapshot_only'
+            item['cumulative_return'] = None
+            item['cumulative_return_text'] = None
+            item['annualized'] = None
+        out.append(item)
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--json', action='store_true')
@@ -147,6 +165,13 @@ def main():
 
     if args.sync_map:
         sync_account_map(accounts)
+
+    from abook_audit import classify
+    from yzyx.metrics_policy import load_snapshot_only_account_ids, sanitize_snapshot_metrics_enabled
+
+    if sanitize_snapshot_metrics_enabled():
+        snap_ids = load_snapshot_only_account_ids(_ROOT, classify)
+        accounts = apply_snapshot_metrics_policy(accounts, snap_ids)
 
     if args.json:
         print(json.dumps({'count': len(accounts), 'accounts': accounts}, ensure_ascii=False, indent=1))

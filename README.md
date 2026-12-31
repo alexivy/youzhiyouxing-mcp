@@ -20,6 +20,12 @@
    * `YZYX_DISABLE_FX=1`：隐藏 `yzyx_members`/`yzyx_four_money` 的 `fx` 参数，且 `fx.fetch_rates()` 直接返回 `None`（不访问外部汇率接口）。
    * `YZYX_DISABLE_BENCHMARK=1`：隐藏 `yzyx_performance` 的 `benchmark` 参数，且 `fetch_benchmark()` 直接返回 `None`（不访问外部基准行情接口）。
    * 三个开关全开后，程序 **100% 仅访问 `yx.youzhiyouxing.cn` 单一域名且零写入能力**。
+6. **纯快照账户语义净化开关（`YZYX_SANITIZE_SNAPSHOT_METRICS`，默认开启）**
+   * 自动识别 **0 投入/转出流水的纯余额快照账户**（如现金盘点、负债快照账户），标记 `account_mode: "snapshot_only"`：
+     * `yzyx_accounts` / `yzyx_groups_detail`：清空网页版透传的误导性 `cumulative_return` / `profit` / `annualized`；
+     * `yzyx_performance`：关闭本地衍生计算的 `profit`、`snapshot_adjust`、`xirr_pct`、`twr_pct`（全部置 `null`）；
+     * `yzyx_account`：将 `snapshot_adjust_net` 置 `null`；
+   * 仅影响纯快照账户，正常带流水的投资账户完全不受影响；如需查看原始值，可设置 `YZYX_SANITIZE_SNAPSHOT_METRICS=0`。
 
 ---
 

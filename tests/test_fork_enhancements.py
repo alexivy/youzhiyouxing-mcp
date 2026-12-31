@@ -111,3 +111,45 @@ def test_read_only_guard(monkeypatch):
         assert w not in tools
     assert "fx" not in ms.mcp._tool_manager._tools["yzyx_members"].parameters.get("properties", {})
     assert "benchmark" not in ms.mcp._tool_manager._tools["yzyx_performance"].parameters.get("properties", {})
+
+
+def test_snapshot_only_metrics_sanitized_by_default(monkeypatch):
+    import abook_account
+
+    # 纯余额快照账户（0 流水）
+    snap_rows = [
+        ["2026-12-31", "银行卡A", "2,000.00", "¥", "2,000.00"],
+        ["2025-01-01", "银行卡A", "100,000.00", "¥", "100,000.00"],
+    ]
+    monkeypatch.delenv("YZYX_SANITIZE_SNAPSHOT_METRICS", raising=False)
+
+    perf = abook_performance.performance(snap_rows)
+    assert perf["account_mode"] == "snapshot_only"
+    assert perf["balance"] == 2000.0
+    assert perf["profit"] is None
+    assert perf["snapshot_adjust"] is None
+    assert perf["xirr_pct"] is None
+    assert perf["twr_pct"] is None
+    assert perf["curve"] == []
+
+    summary = abook_account.summarize(snap_rows)
+    assert summary["account_mode"] == "snapshot_only"
+    assert summary["snapshot_adjust_net"] is None
+
+    # 网页卡片同样清空误导性累计收益
+    cards = [{"id": "100001", "name": "示例现金快照", "balance": 2000.0,
+              "cumulative_return": -98000.0, "cumulative_return_text": "-98,000.00", "annualized": "暂无"}]
+    cleaned = abook_accounts.apply_snapshot_metrics_policy(cards, {"100001"})
+    assert cleaned[0]["account_mode"] == "snapshot_only"
+    assert cleaned[0]["cumulative_return"] is None
+    assert cleaned[0]["cumulative_return_text"] is None
+    assert cleaned[0]["annualized"] is None
+
+    # 显式设为 0 时关闭净化，恢复原计算
+    monkeypatch.setenv("YZYX_SANITIZE_SNAPSHOT_METRICS", "0")
+    raw_perf = abook_performance.performance(snap_rows)
+    assert "account_mode" not in raw_perf
+    assert raw_perf["profit"] == 2000.0
+    assert raw_perf["xirr_pct"] is not None
+    raw_cards = abook_accounts.apply_snapshot_metrics_policy(cards, {"100001"})
+    assert raw_cards[0]["cumulative_return"] == -98000.0

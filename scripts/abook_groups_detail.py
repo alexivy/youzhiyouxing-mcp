@@ -194,9 +194,21 @@ def main():
     finally:
         client.close()
 
+    from abook_audit import classify
+    from yzyx.metrics_policy import load_snapshot_only_account_ids, sanitize_snapshot_metrics_enabled
+
+    snap_ids = (load_snapshot_only_account_ids(_ROOT, classify)
+                if sanitize_snapshot_metrics_enabled() else set())
+
     report = []
     for g in groups:
-        mem = [{'id': aid, **r} for aid, r in members.get(g['id'], {}).items()]
+        mem = []
+        for aid, r in members.get(g['id'], {}).items():
+            item = {'id': aid, **r}
+            if str(aid) in snap_ids:
+                item['account_mode'] = 'snapshot_only'
+                item['profit'] = None
+            mem.append(item)
         report.append({**g, 'members': mem})
 
     if args.json:

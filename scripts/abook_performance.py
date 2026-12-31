@@ -78,7 +78,31 @@ def performance(stream_rows):
     snapshot_adjust）。XIRR 用端点法：只含记录流量与期末余额，
     快照调整按收益计入。
     """
+    from yzyx.metrics_policy import is_snapshot_only_records, sanitize_snapshot_metrics_enabled
+
     rows = [tuple(r) for r in reversed(stream_rows) if r]  # 旧→新
+    first_date = rows[0][0] if rows else None
+    last_date = rows[-1][0] if rows else None
+
+    if sanitize_snapshot_metrics_enabled() and is_snapshot_only_records(stream_rows, classify):
+        last_bal = 0.0
+        for row in rows:
+            kind, amt = classify(row)
+            if kind == 'snapshot':
+                last_bal = amt
+        return {
+            'from': first_date, 'to': last_date,
+            'account_mode': 'snapshot_only',
+            'balance': round(last_bal, 2),
+            'net_invested': 0.0,
+            'profit': None,
+            'snapshot_adjust': None,
+            'xirr_pct': None,
+            'twr_pct': None,
+            'curve': [],
+            'note': '纯余额快照账户（无投入/转出流水），已关闭累计收益与 XIRR/TWR 收益率计算。',
+        }
+
     flows_inv = []          # 投资者视角现金流
     net_invested = 0.0
     balance = 0.0
@@ -89,8 +113,6 @@ def performance(stream_rows):
     seg_flows = 0.0
     twr = 1.0
     curve = []
-    first_date = rows[0][0] if rows else None
-    last_date = rows[-1][0] if rows else None
     for row in rows:
         kind, amt = classify(row)
         d = _d(row[0])

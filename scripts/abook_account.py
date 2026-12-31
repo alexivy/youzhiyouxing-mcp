@@ -28,17 +28,21 @@ from yzyx.client import Client
 
 def summarize(stream_rows):
     """stream_rows 为页面流顺序（新→旧）。返回汇总 dict（纯函数，可离线测）。"""
+    from yzyx.metrics_policy import sanitize_snapshot_metrics_enabled
+
     rows = [tuple(r) for r in stream_rows]
     final, diffs, _unknowns = replay(rows)
     in_sum = 0.0
     out_sum = 0.0
     monthly = {}
     snapshots = 0
+    flows = 0
     for row in rows:
         kind, amt = classify(row)
         if kind == 'snapshot':
             snapshots += 1
         elif kind == 'flow':
+            flows += 1
             if any('投入' in x for x in row):
                 in_sum += amt
             elif any('转出' in x for x in row):
@@ -46,7 +50,8 @@ def summarize(stream_rows):
             ym = row[0][:7]
             monthly[ym] = round(monthly.get(ym, 0.0) + amt, 2)
     dates = [r[0] for r in rows if r]
-    return {
+    snapshot_only = flows == 0 and snapshots > 0 and sanitize_snapshot_metrics_enabled()
+    out = {
         'records': len(rows),
         'date_from': min(dates) if dates else None,
         'date_to': max(dates) if dates else None,
@@ -54,10 +59,14 @@ def summarize(stream_rows):
         'in_total': round(in_sum, 2),
         'out_total': round(out_sum, 2),
         'snapshots': snapshots,
-        'snapshot_adjust_net': round(sum(d for _, d in diffs), 2),
+        'snapshot_adjust_net': None if snapshot_only else round(sum(d for _, d in diffs), 2),
         'monthly_net': dict(sorted(monthly.items())),
         'recent': [list(r) for r in rows[:10]],
     }
+    if snapshot_only:
+        out['account_mode'] = 'snapshot_only'
+        out['note'] = '纯余额快照账户（无投入/转出流水），仅展示余额快照与历史记录。'
+    return out
 
 
 def resolve_name(name):
