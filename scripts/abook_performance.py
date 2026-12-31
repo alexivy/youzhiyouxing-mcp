@@ -135,10 +135,13 @@ def performance(stream_rows):
 
 
 def fetch_benchmark(date_from, date_to):
-    """沪深300日线收盘（腾讯行情公开接口）；失败返回 None。
+    """沪深300日线收盘（腾讯行情公开接口）；设置 YZYX_DISABLE_BENCHMARK=1 或失败返回 None。
 
     返回 [(date, close)]；接口单次条数上限约 800 个交易日。
     """
+    import os
+    if os.environ.get('YZYX_DISABLE_BENCHMARK', '').strip().lower() in ('1', 'true', 'yes'):
+        return None
     url = ('https://web.ifzq.gtimg.cn/appstock/app/fqkline/get'
            f'?param=sh000300,day,{date_from},{date_to},800,qfq')
     try:

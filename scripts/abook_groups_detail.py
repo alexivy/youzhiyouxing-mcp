@@ -46,11 +46,59 @@ def _flatten(o, out):
             _flatten(v, out)
 
 
-def parse_account_rows(msgs):
-    """从导航 diff 的字符串流里抽账户行：{id: {name, currency, balance, profit}}。
+def _parse_liability_rows(msgs, existing_ids):
+    """解析汇总分组页面内独立渲染的负债成员行（不含全局左侧导航栏卡片）。
 
-    行结构（实测）：phx-value-id="<id>" → 名称 → … → 币种符号 →
-    余额 → … → 币种符号 → 累计收益。按此顺序在平坦字符串流上扫描。
+    实测结构（2027-01-01）：分组内负债表每行为一个 list，首元素为带
+    href="/abooks/accounts/<id>" 与 class="hover:text-primary" 的链接 dict，
+    后续元素含币种符号与金额（通常为负数）。左侧全局导航卡片 class 为
+    "block rounded-xl ..."，不会匹配。
+    """
+    out = {}
+
+    def walk(obj):
+        if isinstance(obj, list):
+            if len(obj) >= 4 and isinstance(obj[0], dict):
+                s0 = obj[0].get('0')
+                s2 = obj[0].get('2')
+                if (isinstance(s0, str) and '/abooks/accounts/' in s0
+                        and isinstance(s2, str) and 'hover:text-primary' in s2):
+                    m = re.search(r'/abooks/accounts/(\d+)', s0)
+                    if m:
+                        aid = m.group(1)
+                        if aid not in existing_ids and aid not in out:
+                            inner = obj[0].get('3')
+                            name = inner.get('0', '') if isinstance(inner, dict) else ''
+                            currency = balance = None
+                            for k in range(1, len(obj) - 1):
+                                if obj[k] in CURRENCIES and isinstance(obj[k + 1], str):
+                                    if AMOUNT_RE.match(obj[k + 1].strip()):
+                                        currency = obj[k]
+                                        balance = float(obj[k + 1].replace(',', ''))
+                                        break
+                            if balance is not None:
+                                out[aid] = {
+                                    'name': name,
+                                    'currency': currency,
+                                    'balance': balance,
+                                    'profit': None,
+                                    'kind': 'liability',
+                                }
+            for x in obj:
+                walk(x)
+        elif isinstance(obj, dict):
+            for v in obj.values():
+                walk(v)
+
+    walk(msgs)
+    return out
+
+
+def parse_account_rows(msgs):
+    """从导航 diff 中抽分组内成员账户行：{id: {name, currency, balance, profit, kind}}。
+
+    - 资产成员行结构：phx-value-id="<id>" → 名称 → … → 币种符号 → 余额 → … → 累计收益。
+    - 负债成员行结构：分组页下方负债区块中的 hover:text-primary 链接行（无 phx-value-id）。
     """
     flat = []
     _flatten(msgs, flat)
@@ -81,6 +129,9 @@ def parse_account_rows(msgs):
             rows[aid] = {'name': name, 'currency': currency,
                          'balance': balance, 'profit': profit}
         i = j if balance is not None else i + 1
+
+    # 补充解析分组内的负债成员账户（不混入左侧全局导航栏）
+    rows.update(_parse_liability_rows(msgs, rows))
     return rows
 
 

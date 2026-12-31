@@ -26,7 +26,10 @@ def _try(fn):
 
 
 def fetch_rates():
-    """USD、HKD 对人民币汇率；两源都失败返回 None。"""
+    """USD、HKD 对人民币汇率；设置 YZYX_DISABLE_FX=1 或两源都失败时返回 None。"""
+    import os
+    if os.environ.get("YZYX_DISABLE_FX", "").strip().lower() in ("1", "true", "yes"):
+        return None
     def primary():
         usd = _get('https://api.frankfurter.app/latest?from=USD&to=CNY')
         hkd = _get('https://api.frankfurter.app/latest?from=HKD&to=CNY')

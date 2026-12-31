@@ -101,6 +101,9 @@ def update_cell_record(client: Client, cid: str, amount: str,
     source 经环境变量 YZYX_OP_SOURCE 区分（MCP 工具会注入 mcp:<工具名>，
     CLI 直调则回落脚本名）。
     """
+    import os
+    if os.environ.get("YZYX_READ_ONLY", "").strip().lower() in ("1", "true", "yes"):
+        raise WriteError("已启用只读模式（YZYX_READ_ONLY），禁止任何写入操作。")
     try:
         amt = Decimal(amount.replace(",", ""))
     except InvalidOperation:

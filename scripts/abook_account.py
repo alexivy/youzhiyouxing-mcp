@@ -94,6 +94,7 @@ def main():
     ap.add_argument('--name')
     ap.add_argument('--recent', type=int, default=10)
     ap.add_argument('--json', action='store_true')
+    ap.add_argument('--live', action='store_true', help='强制实时 websocket 拉取')
     args = ap.parse_args()
 
     if args.name:
@@ -107,21 +108,46 @@ def main():
         print('ERROR either --id or --name is required')
         return 1
 
-    sem = asyncio.Semaphore(1)
+    backup_exported_at = None
+    recs = None
+    if not args.live:
+        bdir = _ROOT / 'backups'
+        if bdir.exists():
+            files = sorted(bdir.glob('yzyx-backup-*.json'), reverse=True)
+            for bf in files[:3]:
+                try:
+                    bdata = json.loads(bf.read_text(encoding='utf-8'))
+                    entry = (bdata.get('accounts') or {}).get(str(aid))
+                    if isinstance(entry, dict) and isinstance(entry.get('records'), list):
+                        recs = entry['records']
+                        backup_exported_at = (bdata.get('meta') or {}).get('exported_at')
+                        if not label and entry.get('name'):
+                            label = entry['name']
+                        break
+                except (OSError, json.JSONDecodeError):
+                    continue
 
-    async def get():
-        return await full_history(Client, aid, sem)
+    source = 'backup'
+    if recs is None:
+        source = 'live'
+        sem = asyncio.Semaphore(1)
 
-    _aid, recs = asyncio.run(get())
-    if not isinstance(recs, list):
-        print(f'ERROR failed to read account {aid}: {recs}')
-        return 2
+        async def get():
+            return await full_history(Client, aid, sem)
+
+        _aid, recs = asyncio.run(get())
+        if not isinstance(recs, list):
+            print(f'ERROR failed to read account {aid}: {recs}')
+            return 2
     s = summarize(recs)
     s['recent'] = [list(r) for r in recs[:args.recent]]
     label = label or aid
 
     if args.json:
-        print(json.dumps({'account': aid, 'name': label, **s}, ensure_ascii=False, indent=1))
+        out_obj = {'account': aid, 'name': label, 'source': source, **s}
+        if backup_exported_at:
+            out_obj['backup_exported_at'] = backup_exported_at
+        print(json.dumps(out_obj, ensure_ascii=False, indent=1))
         return 0
     print(f'账户: {label}（{aid}）')
     print(f"记录: {s['records']} 条 · {s['date_from']} ~ {s['date_to']}")
